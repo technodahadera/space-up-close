@@ -9,7 +9,8 @@ function stage(host,id='sat',hero=false){
  function fallback(){
  host.innerHTML='<img class="fallback" alt="תמונת היעד" src="'+pic(id)+'">'
  const im=host.firstChild
- return {set(v){im.src=pic(({jup:'storm',ven:'radar',eur:'ice',mars:'olympus'})[id]||id);im.style.transform='scale('+(1+v*1.35)+')'},toggle(){},fallback:true}}
+ const alternate=({jup:'storm',ven:'radar',eur:'ice',mars:'olympus'})[id]
+ return {set(v){if(alternate){const next=pic(v>=.5?alternate:id);if(im.getAttribute('src')!==next)im.src=next}else im.style.transform='scale('+(1+v*1.35)+')'},toggle(){},fallback:true,comparison:Boolean(alternate)}}
  if(!T)return fallback()
  try{renderer??=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'})}catch{return fallback()}
  const R=renderer,sc=new T.Scene(),cam=new T.PerspectiveCamera(38,1,.01,90),group=new T.Group()

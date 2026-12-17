@@ -47,7 +47,7 @@ function render(p){
  if(!motion.matches&&!sim.fallback){
  const fly=document.createElement('div');fly.className='fly';fly.innerHTML='<img alt="" src="'+pic(w.id)+'">';$('.scene').append(fly);fly.onanimationend=()=>fly.remove()
  }
- if(sim.fallback){$('#caption').textContent='מצב תצלום • תלת־ממד אינו זמין';$('.artnote').textContent='השתמשו במחוון להגדלת התמונה. אפשר להמשיך להסבר גם בלי תלת־ממד.';$('.scene button')?.remove()}
+ if(sim.fallback){$('#caption').textContent='מצב תצלום • תלת־ממד אינו זמין';$('.artnote').textContent=sim.comparison?'עברו בין שתי תצפיות בעזרת הכפתורים או המחוון. אלו אינן שתי הגדלות של אותו תצלום.':'השתמשו במחוון להגדלת התמונה. אפשר להמשיך להסבר גם בלי תלת־ממד.';$('.scene button')?.remove()}
  $('input').oninput=e=>{$('.fly')?.remove();sim.set(e.target.value/100)}
  }
 }
