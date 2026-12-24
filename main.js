@@ -4,11 +4,18 @@ const pic=k=>window.embedded?.[k]||'art/'+k+'.webp',idNum=n=>String(n).padStart(
 const btn=(s,a,c='',label='')=>'<button class="'+c+'" data-a="'+a+'" '+(label?'aria-label="'+label+'"':'')+'>'+s+'</button>',cta=(s,a)=>btn(s+ic('arrow-left'),a,'primary wide'),round=(i,a,l)=>btn(ic(i),a,'round',l)
 const image=(w,sym=false,cap='')=>'<div class="photo '+w.id+'"><img alt="'+(sym?'תצלום מהשלט':w.name)+'" src="'+pic(w.id)+'">'+(sym?'<span class="symbol">'+ic(w.icon)+'</span>':'')+(cap?'<small>'+cap+'</small>':'')+'</div>'
 const storage={get(k){try{return localStorage.getItem(k)}catch{}},set(k,v){try{localStorage.setItem(k,v)}catch{}}}
-let route=Number(query.get('r'))||Number(storage.get('tn-route'))||1
-if(!Number.isInteger(route)||route<1||route>10)route=1
-let key=()=>'tn-orbit-v3-'+route,fresh=()=>({page:'find',queue:W.map((w,i)=>(i+route-1)%10),done:[],answers:{}}),state,screen='home',world=()=>W[state.queue[0]],sim,sound=false,audioCtx,tm
+const entry=query.get('start')==='1', forced=Number(query.get('r'))
+const pick=()=>1+Math.floor(Math.random()*W.length)
+let route=Number.isInteger(forced)&&forced>=1&&forced<=W.length?forced:Number(storage.get('tn-self-route'))
+if(!Number.isInteger(route)||route<1||route>W.length)route=pick()
+const queueFor=()=>{const q=W.map((_,i)=>i).filter(i=>i!==route-1)
+ for(let j=q.length-1;j>0;j--){const k=Math.floor(Math.random()*(j+1));[q[j],q[k]]=[q[k],q[j]]}
+ return [route-1,...q]}
+let key=()=>'tn-self-v1-'+route,fresh=()=>({page:'find',queue:queueFor(),done:[],answers:{}}),state,screen='home',world=()=>W[state.queue[0]],sim,sound=false,audioCtx,tm
 function restore(){try{state=JSON.parse(storage.get(key()))||fresh()}catch{state=fresh()}}
 restore()
+if(!forced)storage.set('tn-self-route',route)
+storage.set(key(),JSON.stringify(state))
 const choose=(a,i)=>a.slice(i).concat(a.slice(0,i))
 function tone(ok=true){if(!sound)return;try{audioCtx??=new AudioContext();audioCtx.resume();(ok?[440,659,880]:[392,330]).forEach((f,i)=>{let osc=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime+i*.078;osc.frequency.value=f;osc.connect(g);g.connect(audioCtx.destination);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.052,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.35);osc.start(t);osc.stop(t+.38)})}catch{}}
 function toast(s){$('#notice').textContent=s;clearTimeout(tm);tm=setTimeout(()=>$('#notice').textContent='',3300)}
@@ -24,10 +31,10 @@ let order=[]
 function render(p){
  disposeScene();screen=p;head();modal.close();main.className=p=='home'?'home':''
  let w=world(),n=state.done.length,i=state.queue[0],h=bar(),again=state.page!=='find'||n||state.queue[0]!==route-1
- if(p=='home')h='<div class="copy"><div class="kicker">שבוע החלל הישראלי  ·  2027</div><h1>דברים שרואים מכאן<br><span>לא רואים משם</span></h1><p class="desc">משקפת אחת, עשרה עולמות וחמש תגליות בדרך להשלמת המסע המשפחתי שלכם.</p><div class="actions"><div class="split">'+btn(ic('route')+' מסלול '+idNum(route)+ic('chevron-down'),'routes','text')+'<small>כ־<bdi>12–15</bdi> דקות</small></div>'+cta(again?(state.page==='end'?'ליומן המסע':'ממשיכים במסע'):'יוצאים למסע','start')+btn(ic('eye')+' התנסות ללא שלטים','demo','text wide')+'</div></div><div class="hero"><div id="hero" style="width:100%;height:100%"></div><label>SATURN · VI</label></div>'
+ if(p=='home')h='<div class="copy"><div class="kicker">שבוע החלל הישראלי  ·  2027</div><h1>דברים שרואים מכאן<br><span>לא רואים משם</span></h1><p class="desc">קחו משקפת אחת למשפחה. המסלול שלכם כבר מוכן! גלו חמישה עולמות והמשיכו לעשרה אם תרצו.</p><div class="actions"><div class="split">'+'<span>מסלול משפחתי '+idNum(route)+'</span>'+'<small>כ־<bdi>12–15</bdi> דקות</small></div>'+cta(again?(state.page==='end'?'ליומן המסע':'ממשיכים במסע'):'יוצאים למסע','start')+btn(ic('eye')+' התנסות ללא שלטים','demo','text wide')+'</div></div><div class="hero"><div id="hero" style="width:100%;height:100%"></div><label>SATURN · VI</label></div>'
  if(p=='find'){
  let symbols=[i,(i+2)%10,(i+5)%10,(i+7)%10];order=choose(symbols,(i*3+route+n)%4)
- h+=title('תגלית '+(n+1)+' מתוך '+(n<5?5:10),'מה רואים במשקפת?')+'<section class="panel"><div class="tag">'+ic('binoculars')+' רמז לחיפוש במוזיאון</div><h2>'+w.clue+'</h2>'+btn('רמז נוסף','hint','text')+'</section><p>איזה סמל מופיע ליד התמונה שמצאתם?</p><div class="grid">'+order.map(k=>btn(ic(W[k].icon)+W[k].symbol,'symbol'+k)).join('')+'</div><div class="line">'+btn(ic('search')+' תצוגת השלטים','gallery','text')+(state.queue.length>1?btn(ic('route')+' עמוס כאן','skip','text'):'')+'</div><small>עוצרים לפני שמביטים במשקפת ומורידים אותה לפני שממשיכים ללכת.</small>'
+ h+=title('תגלית '+(n+1)+' מתוך '+(n<5?5:10),'מה רואים במשקפת?')+'<section class="panel"><div class="tag">'+ic('binoculars')+' רמז לחיפוש במוזיאון</div><h2>'+w.clue+'</h2>'+btn('רמז נוסף','hint','text')+'</section><p>הביטו במשקפת בפינת השלט. איזה סמל מצאתם?</p><div class="grid">'+order.map(k=>btn(ic(W[k].icon)+W[k].symbol,'symbol'+k)).join('')+'</div><div class="line">'+btn(ic('search')+' תצוגת השלטים','gallery','text')+(state.queue.length>1?btn(ic('route')+' עמוס כאן','skip','text'):'')+'</div><small>אחרי 5 תגליות אפשר להמשיך עד 10. עוצרים לפני שמביטים במשקפת ומורידים אותה לפני שממשיכים ללכת.</small>'
  }
  if(p=='identify'){order=choose([i,(i+3)%10,(i+6)%10],(i+route)%3);h+=title('זיהוי היעד  /  '+w.symbol,'איזה עולם מצאתם?')+image(w,true)+opts(order.map(k=>W[k].name),'identify')+'<div id="feedback" role="status"></div>'}
  if(p=='guess')h+=title('השערה משפחתית',w.name)+(w.id==='mars'?'<div class="photo"><img alt="תצלום הר געש מלמעלה" src="'+pic('olympus')+'"><small>מבט מלמעלה</small></div>':image(w,false,'תצפית מרחוק'))+'<p>'+w.intro+'</p><h3>'+w.q+'</h3>'+opts(w.options,'guess')+'<small>כל השערה היא התחלה טובה. מיד נבדוק אותה יחד.</small>'
@@ -38,7 +45,7 @@ function render(p){
  if(p=='reveal'){
  let a=state.answers[i];h+=title(w.name+'  /  התגלית שלכם',w.headline)+image(w,false,'מבט חוזר')+'<div class="box">חשבתם שזו התשובה: '+w.options[a]+'<br><b>'+(a===w.correct?'צדקתם!':'גילינו משהו אחר!')+' '+w.options[w.correct]+'</b></div><p>'+w.fact+'</p><h3>'+w.reflect+'</h3>'+cta('שמירת כרטיס התגלית','collect')+btn('בחזרה להמחשה','lab','text wide')
  }
- if(p=='finish'||p=='end')h+=title('מסלול '+idNum(route)+'  /  '+n+' תגליות',n===10?'גיליתם את כל עשרת העולמות!':'כל הכבוד, השלמתם את המסע!')+'<p>בחרו תגלית שהפתיעה אתכם והשלימו יחד את המשפט ״בהתחלה חשבנו ש… ואז ראינו ש…״</p><div class="stick">'+(p=='finish'&&n<10?cta('המשך למשימה הבאה','more'):'')+(p=='finish'?btn('סיום והחזרת המשקפת','end','wide'):'<div class="box">החזירו את המשקפת ואת כרטיס המסלול למד״צ. תודה שיצאתם איתנו למסע!</div>')+'</div><br>'+album()+btn(ic('rotate-ccw')+' מסע חדש','reset','text wide')
+ if(p=='finish'||p=='end')h+=title('מסלול '+idNum(route)+'  /  '+n+' תגליות',n===10?'גיליתם את כל עשרת העולמות!':'כל הכבוד, השלמתם את המסע!')+'<p>בחרו תגלית שהפתיעה אתכם והשלימו יחד את המשפט ״בהתחלה חשבנו ש… ואז ראינו ש…״</p><div class="stick">'+(p=='finish'&&n<10?cta('ממשיכים לעולם הבא','more'):'')+(p=='finish'?btn('סיום והחזרת המשקפת','end','wide'):'<div class="box">הניחו את המשקפת בעמדת ההחזרה ליד הרול־אפ. תודה שיצאתם איתנו למסע!</div>')+'</div><br>'+album()+btn(ic('rotate-ccw')+' מסע חדש','reset','text wide')
  main.innerHTML=h;scrollTo(0,0)
  if(p=='home')sim=stage($('#hero'),'sat',true)
  else main.querySelector('h2')?.focus({preventScroll:true})
@@ -56,11 +63,11 @@ document.addEventListener('click',e=>{
  let a=b.dataset.a,k=Number(a.match(/\d+$/)?.[0]),w=world(),i=state.queue[0]
  if(a=='close')modal.close()
  if(a=='sound'){sound=!sound;head();tone();toast(sound?'צלילים פעילים':'הצלילים כבויים')}
- if(a=='help')pop('איך משחקים?', '<p>מקבלים משקפת וכרטיס מסלול. סורקים את הקוד או בוחרים את מספר הכרטיס. חפשו את התמונה המתאימה לרמז ובחרו בסמל שלצידה.</p><p>זהו את העולם, העלו השערה ובדקו אותה. אחרי חמש תגליות תוכלו לסיים או להמשיך לעשר. אם עמוס, דלגו וחזרו בהמשך.</p><p>אין שלטים בסביבה? פתחו את תצוגת השלטים ובחרו תמונה להגדלה.</p>'+btn('בחירת מסלול','routes','wide')+btn('מסך הבית','home','text wide')+btn('מקורות וקרדיטים','sources','text wide'))
+ if(a=='help')pop('איך משחקים?', '<p>קחו משקפת אחת למשפחה. סורקים פעם אחת בטלפון משפחתי אחד. לפי הרמז חפשו שלט, עצרו, הביטו במשקפת ובחרו בסמל שבפינה.</p><p>זהו את העולם, העלו השערה ובדקו אותה. שמרו כל כרטיס תגלית ביומן הדיגיטלי. אחרי חמש תגליות תוכלו לסיים או להמשיך לעשר. אם עמוס, דלגו וחזרו בהמשך.</p><p>אין שלטים בסביבה? פתחו את תצוגת השלטים ובחרו תמונה להגדלה.</p>'+btn('מסך הבית','home','text wide')+btn('מקורות וקרדיטים','sources','text wide'))
  if(a=='sources')pop('מקורות וקרדיטים','<p>תצלומים ומפות ממשימות נאס״א ושותפיה. ההמחשות הממוחשבות סכמטיות. מקורות מדעיים לפי יעד</p>'+W.map(x=>'<a target="_blank" rel="noopener" href="https://science.nasa.gov/'+x.ref+'">'+x.name+'</a>').join('')+'<small>NASA / JPL-Caltech / SSI / USGS / APL / SwRI / MSSS / Kinetikon Pictures • Three.js • Rubik • Lucide</small>')
  if(a=='home')render('home')
- if(a=='routes')pop('בחרו את מספר הכרטיס','<p>לכל מסלול נקודת התחלה אחרת. ההתקדמות נשמרת במכשיר בנפרד לכל מסלול.</p><div class="routes">'+W.map((_,j)=>btn(j+1,'route'+(j+1),route===j+1?'active':'')).join('')+'</div>')
- if(a.startsWith('route')&&k){route=k;storage.set('tn-route',route);try{history.replaceState(null,'','?r='+route)}catch{}restore();render('home')}
+
+
  if(a=='start'||a=='demo'){tone();if(a==='demo'&&state.page!=='find'){pop('השלטים במוזיאון',gallery());return}render(state.page);if(a=='demo'&&state.page=='find')pop('השלטים במוזיאון','<p>'+w.clue+'</p>'+gallery())}
  if(a=='gallery')pop('השלטים במוזיאון','<p>'+w.clue+'</p>'+gallery())
  if(a.startsWith('zoom'))pop('מה הסמל ליד התמונה?',image(W[k],true)+btn('בחירת סמל','close','primary wide')+btn('לכל השלטים','gallery','text wide'))
@@ -81,7 +88,7 @@ document.addEventListener('click',e=>{
  if(a=='more')go('find')
  if(a=='end')go('end')
  if(a=='reset')pop('להתחיל מחדש?','<p>כרטיסי התגלית של המסלול הנוכחי יימחקו מהמכשיר.</p>'+btn('כן, מסע חדש','confirmed','wide')+btn('ביטול','close','text wide'))
- if(a=='confirmed'){state=fresh();storage.set(key(),JSON.stringify(state));render('home')}
+ if(a=='confirmed'){route=(route+Math.floor(Math.random()*(W.length-1)))%W.length+1;storage.set('tn-self-route',route);try{history.replaceState(null,'','?start=1')}catch{}state=fresh();go('find')}
 })
 function stars(){let c=$('#sky'),x=c.getContext('2d'),r=Math.random;c.width=innerWidth*1.5;c.height=innerHeight*1.5;c.style.width='100%';c.style.height='100%';for(let i=0;i<c.width*c.height/2050;i++){let a=r()*c.width,b=r()*c.height,s=r()**6*1.9+.38;x.fillStyle='rgba(207,229,255,'+(.13+r()*.72)+')';x.beginPath();x.arc(a,b,s,0,Math.PI*2);x.fill();if(s>2.16){x.fillRect(a-5,b-.35,10,.7);x.fillRect(a-.35,b-5,.7,10)}}}
-stars();addEventListener('resize',stars);render('home')
+stars();addEventListener('resize',stars);render(entry?state.page:'home')
