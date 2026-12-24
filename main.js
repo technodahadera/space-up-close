@@ -3,7 +3,7 @@ const ic=(name)=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke
 const pic=k=>window.embedded?.[k]||'art/'+k+'.webp',idNum=n=>String(n).padStart(2,'0')
 const btn=(s,a,c='',label='')=>'<button class="'+c+'" data-a="'+a+'" '+(label?'aria-label="'+label+'"':'')+'>'+s+'</button>',cta=(s,a)=>btn(s+ic('arrow-left'),a,'primary wide'),round=(i,a,l)=>btn(ic(i),a,'round',l)
 const image=(w,sym=false,cap='')=>'<div class="photo '+w.id+'"><img alt="'+(sym?'תצלום מהשלט':w.name)+'" src="'+pic(w.id)+'">'+(sym?'<span class="symbol">'+ic(w.icon)+'</span>':'')+(cap?'<small>'+cap+'</small>':'')+'</div>'
-const storage={get(k){try{return localStorage.getItem(k)}catch{}},set(k,v){try{localStorage.setItem(k,v)}catch{}}}
+const storage={get(k){try{return localStorage.getItem(k)}catch{}},set(k,v){try{localStorage.setItem(k,v)}catch{}},remove(k){try{localStorage.removeItem(k)}catch{}}}
 const entry=query.get('start')==='1', forced=Number(query.get('r'))
 const pick=()=>1+Math.floor(Math.random()*W.length)
 let route=Number.isInteger(forced)&&forced>=1&&forced<=W.length?forced:Number(storage.get('tn-self-route'))
@@ -21,9 +21,14 @@ storage.set(key(),JSON.stringify(state))
 const choose=(a,i)=>a.slice(i).concat(a.slice(0,i))
 function tone(ok=true){if(!sound)return;try{audioCtx??=new AudioContext();audioCtx.resume();(ok?[440,659,880]:[392,330]).forEach((f,i)=>{let osc=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime+i*.078;osc.frequency.value=f;osc.connect(g);g.connect(audioCtx.destination);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.052,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.35);osc.start(t);osc.stop(t+.38)})}catch{}}
 function toast(s){$('#notice').textContent=s;clearTimeout(tm);tm=setTimeout(()=>$('#notice').textContent='',3300)}
-function pop(title,content){modal.innerHTML='<div class="split"><h3>'+title+'</h3>'+round('x','close','סגירה')+'</div>'+content;if(!modal.open)modal.showModal()}
+const restartButton=()=>btn(ic('rotate-ccw')+' חזרה להתחלה','reset','restart-button')
+let resetPending=false,previousDialog=null
+function pop(title,content,confirming=false){modal.innerHTML='<div class="split dialog-head"><h3>'+title+'</h3><div class="row modal-tools">'+(confirming?'':restartButton())+round('x',confirming?'cancelReset':'close','סגירה')+'</div></div>'+content;if(!modal.open)modal.showModal()}
+function requestReset(){if(resetPending)return;previousDialog=modal.open?modal.innerHTML:null;resetPending=true;pop('בטוחים שתרצו לחזור להתחלה?','<p>ההתקדמות במסע הנוכחי והתגליות ששמרתם יימחקו, ותתחילו מסע חדש ממסך קבלת הפנים.</p>'+btn('לא, המשיכו במסע','cancelReset','primary wide')+btn('כן, חזרה להתחלה','confirmed','wide'),true)}
+function cancelReset(){resetPending=false;if(previousDialog!==null){modal.innerHTML=previousDialog;previousDialog=null;modal.querySelector('[data-a="reset"]')?.focus()}else{modal.close();document.querySelector('header [data-a="reset"]')?.focus()}}
+modal.addEventListener('cancel',e=>{if(resetPending){e.preventDefault();cancelReset()}})
 function go(p){state.started=true;state.page=p;storage.set(key(),JSON.stringify(state));render(p)}
-function head(){$('header').innerHTML='<div class="brand">'+ic('orbit')+'טכנודע <small>מוזיאון המדע</small></div><div class="row">'+round(sound?'volume-2':'volume-x','sound',sound?'כיבוי צלילים':'הפעלת צלילים')+round('circle-help','help','איך משחקים?')+'</div>'}
+function head(){$('header').innerHTML='<div class="brand">'+ic('orbit')+'טכנודע <small>מוזיאון המדע</small></div><div class="row">'+restartButton()+round(sound?'volume-2':'volume-x','sound',sound?'כיבוי צלילים':'הפעלת צלילים')+round('circle-help','help','איך משחקים?')+'</div>'}
 const bar=()=>'<div class="bar"><span>מסלול '+idNum(route)+'</span><div class="progress">'+W.map((_,i)=>'<i class="'+(i<state.done.length?'done':'')+'"></i>').join('')+'</div>'+btn(ic('book-open')+' '+state.done.length,'journal','text','יומן תגליות')+'</div>'
 const title=(k,s)=>'<div class="tag">'+k+'</div><h2 tabindex="-1">'+s+'</h2>'
 const opts=(o,act)=>'<div class="choices">'+o.map((s,i)=>btn('<b>'+'אבגד'[i]+'</b>'+s,act+i)).join('')+'</div>'
@@ -65,7 +70,7 @@ document.addEventListener('click',e=>{
  let a=b.dataset.a,k=Number(a.match(/\d+$/)?.[0]),w=world(),i=state.queue[0]
  if(a=='close')modal.close()
  if(a=='sound'){sound=!sound;head();tone();toast(sound?'צלילים פעילים':'הצלילים כבויים')}
- if(a=='help')pop('איך משחקים?', '<p>קחו משקפת אחת למשפחה. סורקים פעם אחת בטלפון משפחתי אחד. לפי הרמז חפשו שלט, עצרו, הביטו במשקפת ובחרו בסמל שבפינה.</p><p>זהו את העולם, העלו השערה ובדקו אותה. שמרו כל כרטיס תגלית ביומן הדיגיטלי. אחרי חמש תגליות תוכלו לסיים או להמשיך לעשר. אם עמוס, דלגו וחזרו בהמשך.</p><p>אין שלטים בסביבה? פתחו את תצוגת השלטים ובחרו תמונה להגדלה.</p>'+btn('מסך הבית','home','text wide')+btn('מקורות וקרדיטים','sources','text wide'))
+ if(a=='help')pop('איך משחקים?', '<p>קחו משקפת אחת למשפחה. סורקים פעם אחת בטלפון משפחתי אחד. לפי הרמז חפשו שלט, עצרו, הביטו במשקפת ובחרו בסמל שבפינה.</p><p>זהו את העולם, העלו השערה ובדקו אותה. שמרו כל כרטיס תגלית ביומן הדיגיטלי. אחרי חמש תגליות תוכלו לסיים או להמשיך לעשר. אם עמוס, דלגו וחזרו בהמשך.</p><p>אין שלטים בסביבה? פתחו את תצוגת השלטים ובחרו תמונה להגדלה.</p>'+btn('הצגת מסך ההסבר (ללא איפוס)','home','text wide')+btn('מקורות וקרדיטים','sources','text wide'))
  if(a=='sources')pop('מקורות וקרדיטים','<p>תצלומים ומפות ממשימות נאס״א ושותפיה. ההמחשות הממוחשבות סכמטיות. מקורות מדעיים לפי יעד</p>'+W.map(x=>'<a target="_blank" rel="noopener" href="https://science.nasa.gov/'+x.ref+'">'+x.name+'</a>').join('')+'<small>NASA / JPL-Caltech / SSI / USGS / APL / SwRI / MSSS / Kinetikon Pictures • Three.js • Rubik • Lucide</small>')
  if(a=='home')render('home')
 
@@ -85,12 +90,13 @@ document.addEventListener('click',e=>{
  if(a=='backGuess')go('guess')
  if(a=='collect'){tone();state.done.push(state.queue.shift());go(state.done.length>=5?'finish':'find');if(state.done.length<5)toast('נוספה תגלית ליומן • החליפו תפקידים')}
  if(a==='extra'){pop(w.title,'<div class="photo"><img src="'+pic(w.id==='enc'?'jets':'olympus')+'" alt="תקריב"></div><p>'+(w.id==='enc'?'סדקים ורכסים על אנסלדוס • NASA / JPL-Caltech / SSI':'מבט מלמעלה על אולימפוס מונס • NASA / JPL')+'</p>')}
- if(a=='journal')pop('יומן התגליות',(state.done.length?album():'<p>כאן יופיעו כרטיסי התגלית שלכם.</p>')+btn('חזרה למסך הבית','home','text wide')+btn('התחלה מחדש','reset','text wide'))
+ if(a=='journal')pop('יומן התגליות',(state.done.length?album():'<p>כאן יופיעו כרטיסי התגלית שלכם.</p>')+btn('סגירת יומן','close','text wide'))
  if(a.startsWith('card')){let x=W[k];pop(x.name,image(x)+'<h3>'+x.headline+'</h3><p>'+x.fact+'</p><p class="hint">'+x.reflect+'</p>'+btn('חזרה','close','wide'))}
  if(a=='more')go('find')
  if(a=='end')go('end')
- if(a=='reset')pop('להתחיל מחדש?','<p>כרטיסי התגלית של המסלול הנוכחי יימחקו מהמכשיר.</p>'+btn('כן, מסע חדש','confirmed','wide')+btn('ביטול','close','text wide'))
- if(a=='confirmed'){route=(route+Math.floor(Math.random()*(W.length-1)))%W.length+1;storage.set('tn-self-route',route);try{history.replaceState(null,'','?start=1')}catch{}state=fresh();storage.set(key(),JSON.stringify(state));render('home')}
+ if(a=='reset')requestReset()
+ if(a=='cancelReset')cancelReset()
+ if(a=='confirmed'&&resetPending){resetPending=false;previousDialog=null;storage.remove(key());clearTimeout(tm);$('#notice').textContent='';route=(route+Math.floor(Math.random()*(W.length-1)))%W.length+1;storage.set('tn-self-route',route);try{history.replaceState(null,'','?start=1')}catch{}state=fresh();storage.set(key(),JSON.stringify(state));render('home')}
 })
 function stars(){let c=$('#sky'),x=c.getContext('2d'),r=Math.random;c.width=innerWidth*1.5;c.height=innerHeight*1.5;c.style.width='100%';c.style.height='100%';for(let i=0;i<c.width*c.height/2050;i++){let a=r()*c.width,b=r()*c.height,s=r()**6*1.9+.38;x.fillStyle='rgba(207,229,255,'+(.13+r()*.72)+')';x.beginPath();x.arc(a,b,s,0,Math.PI*2);x.fill();if(s>2.16){x.fillRect(a-5,b-.35,10,.7);x.fillRect(a-.35,b-5,.7,10)}}}
 stars();addEventListener('resize',stars);render(entry&&state.started?state.page:'home')
