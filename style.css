@@ -16,3 +16,5 @@ dialog .dialog-head{position:sticky;top:-20px;background:#101e36;z-index:3;paddi
 dialog .modal-tools{margin-inline-start:auto;flex-shrink:0}dialog .modal-tools button{margin-top:0}
 @media(max-width:520px){header .brand small{display:none}header{padding-inline:4%;gap:6px}header .row{gap:5px}header .restart-button{font-size:12px;gap:4px;padding:7px 8px}header .restart-button svg{width:16px;height:16px}header .round{width:36px;min-height:36px;padding:7px}header .brand{font-size:18px;gap:4px}header .brand svg{width:25px}dialog .dialog-head{top:-20px}}
 @media(max-width:350px){header .brand{font-size:16px}header .brand svg{width:21px}header .round{width:32px;min-height:32px;padding:5px}header .row{gap:4px}}
+
+.about-card{margin:14px 0 16px;padding:18px 20px;border-color:#84f5dc55}.about-card p{font-size:19px;line-height:1.6;color:#f4f7ff;margin:0}.about-card .tag{color:var(--warm)}@media(max-width:520px){.about-card{padding:15px}.about-card p{font-size:17px}}
