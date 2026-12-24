@@ -11,16 +11,18 @@ if(!Number.isInteger(route)||route<1||route>W.length)route=pick()
 const queueFor=()=>{const q=W.map((_,i)=>i).filter(i=>i!==route-1)
  for(let j=q.length-1;j>0;j--){const k=Math.floor(Math.random()*(j+1));[q[j],q[k]]=[q[k],q[j]]}
  return [route-1,...q]}
-let key=()=>'tn-self-v1-'+route,fresh=()=>({page:'find',queue:queueFor(),done:[],answers:{}}),state,screen='home',world=()=>W[state.queue[0]],sim,sound=false,audioCtx,tm
+let key=()=>'tn-self-v1-'+route,fresh=()=>({page:'find',started:false,queue:queueFor(),done:[],answers:{}}),state,screen='home',world=()=>W[state.queue[0]],sim,sound=false,audioCtx,tm
 function restore(){try{state=JSON.parse(storage.get(key()))||fresh()}catch{state=fresh()}}
 restore()
+// Preserve journeys already underway; a new family sees orientation before its first clue.
+if(typeof state.started!=='boolean')state.started=state.page!=='find'||state.done.length>0||state.queue[0]!==route-1||Object.keys(state.answers).length>0
 if(!forced)storage.set('tn-self-route',route)
 storage.set(key(),JSON.stringify(state))
 const choose=(a,i)=>a.slice(i).concat(a.slice(0,i))
 function tone(ok=true){if(!sound)return;try{audioCtx??=new AudioContext();audioCtx.resume();(ok?[440,659,880]:[392,330]).forEach((f,i)=>{let osc=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime+i*.078;osc.frequency.value=f;osc.connect(g);g.connect(audioCtx.destination);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.052,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.35);osc.start(t);osc.stop(t+.38)})}catch{}}
 function toast(s){$('#notice').textContent=s;clearTimeout(tm);tm=setTimeout(()=>$('#notice').textContent='',3300)}
 function pop(title,content){modal.innerHTML='<div class="split"><h3>'+title+'</h3>'+round('x','close','סגירה')+'</div>'+content;if(!modal.open)modal.showModal()}
-function go(p){state.page=p;storage.set(key(),JSON.stringify(state));render(p)}
+function go(p){state.started=true;state.page=p;storage.set(key(),JSON.stringify(state));render(p)}
 function head(){$('header').innerHTML='<div class="brand">'+ic('orbit')+'טכנודע <small>מוזיאון המדע</small></div><div class="row">'+round(sound?'volume-2':'volume-x','sound',sound?'כיבוי צלילים':'הפעלת צלילים')+round('circle-help','help','איך משחקים?')+'</div>'}
 const bar=()=>'<div class="bar"><span>מסלול '+idNum(route)+'</span><div class="progress">'+W.map((_,i)=>'<i class="'+(i<state.done.length?'done':'')+'"></i>').join('')+'</div>'+btn(ic('book-open')+' '+state.done.length,'journal','text','יומן תגליות')+'</div>'
 const title=(k,s)=>'<div class="tag">'+k+'</div><h2 tabindex="-1">'+s+'</h2>'
@@ -30,8 +32,8 @@ function album(){return '<div class="album">'+state.done.map(i=>{let w=W[i];retu
 let order=[]
 function render(p){
  disposeScene();screen=p;head();modal.close();main.className=p=='home'?'home':''
- let w=world(),n=state.done.length,i=state.queue[0],h=bar(),again=state.page!=='find'||n||state.queue[0]!==route-1
- if(p=='home')h='<div class="copy"><div class="kicker">שבוע החלל הישראלי  ·  2027</div><h1>דברים שרואים מכאן<br><span>לא רואים משם</span></h1><p class="desc">קחו משקפת אחת למשפחה. המסלול שלכם כבר מוכן! גלו חמישה עולמות והמשיכו לעשרה אם תרצו.</p><div class="actions"><div class="split">'+'<span>מסלול משפחתי '+idNum(route)+'</span>'+'<small>כ־<bdi>12–15</bdi> דקות</small></div>'+cta(again?(state.page==='end'?'ליומן המסע':'ממשיכים במסע'):'יוצאים למסע','start')+btn(ic('eye')+' התנסות ללא שלטים','demo','text wide')+'</div></div><div class="hero"><div id="hero" style="width:100%;height:100%"></div><label>SATURN · VI</label></div>'
+ let w=world(),n=state.done.length,i=state.queue[0],h=bar(),again=state.started
+ if(p=='home')h='<div class="copy welcome-copy"><div class="kicker">שבוע החלל הישראלי · 2027</div><div class="welcome-greeting">ברוכים הבאים למוזיאון המדע!</div><h1>דברים שרואים מכאן<br><span>לא רואים משם</span></h1><p class="desc">ברחבי המוזיאון מסתתרים עשרה עולמות. צאו למסע משפחתי וגלו מה אפשר ללמוד כשמתבוננים מקרוב!</p><ol class="welcome-steps"><li>'+ic('binoculars')+'<div><b>קחו משקפת אחת למשפחה.</b><br>קראו את הרמז וחפשו את השלט המתאים במוזיאון.</div></li><li>'+ic('search')+'<div><b>מצאו את הסמל שבפינת השלט.</b><br>התבוננו במשקפת ובחרו את הסמל בטלפון.</div></li><li>'+ic('sparkles')+'<div><b>חקרו את העולם שגיליתם.</b><br>העלו השערה, השוו בין תצפיות ושמרו תגלית ביומן.</div></li></ol><p class="welcome-goal">המטרה: לאסוף 5 תגליות. רוצים עוד? המשיכו עד 10!</p><div class="actions">'+cta(again?(state.page==='end'?'ליומן המסע':'ממשיכים במסע'):'בואו נתחיל במסע!','start')+'<small class="welcome-safety">עוצרים לפני שמביטים במשקפת. בסיום מחזירים אותה לעמדת ההחזרה.</small>'+btn(ic('eye')+' התנסות ללא שלטים','demo','text wide')+'</div></div><div class="hero"><div id="hero" style="width:100%;height:100%"></div><label>SATURN · VI</label></div>'
  if(p=='find'){
  let symbols=[i,(i+2)%10,(i+5)%10,(i+7)%10];order=choose(symbols,(i*3+route+n)%4)
  h+=title('תגלית '+(n+1)+' מתוך '+(n<5?5:10),'מה רואים במשקפת?')+'<section class="panel"><div class="tag">'+ic('binoculars')+' רמז לחיפוש במוזיאון</div><h2>'+w.clue+'</h2>'+btn('רמז נוסף','hint','text')+'</section><p>הביטו במשקפת בפינת השלט. איזה סמל מצאתם?</p><div class="grid">'+order.map(k=>btn(ic(W[k].icon)+W[k].symbol,'symbol'+k)).join('')+'</div><div class="line">'+btn(ic('search')+' תצוגת השלטים','gallery','text')+(state.queue.length>1?btn(ic('route')+' עמוס כאן','skip','text'):'')+'</div><small>אחרי 5 תגליות אפשר להמשיך עד 10. עוצרים לפני שמביטים במשקפת ומורידים אותה לפני שממשיכים ללכת.</small>'
@@ -68,7 +70,7 @@ document.addEventListener('click',e=>{
  if(a=='home')render('home')
 
 
- if(a=='start'||a=='demo'){tone();if(a==='demo'&&state.page!=='find'){pop('השלטים במוזיאון',gallery());return}render(state.page);if(a=='demo'&&state.page=='find')pop('השלטים במוזיאון','<p>'+w.clue+'</p>'+gallery())}
+ if(a=='start'||a=='demo'){tone();if(a==='demo'&&state.page!=='find'){pop('השלטים במוזיאון',gallery());return}go(state.page);if(a=='demo'&&state.page=='find')pop('השלטים במוזיאון','<p>'+w.clue+'</p>'+gallery())}
  if(a=='gallery')pop('השלטים במוזיאון','<p>'+w.clue+'</p>'+gallery())
  if(a.startsWith('zoom'))pop('מה הסמל ליד התמונה?',image(W[k],true)+btn('בחירת סמל','close','primary wide')+btn('לכל השלטים','gallery','text wide'))
  if(a=='hint')b.outerHTML='<p class="hint">'+w.hint+'</p>'
@@ -88,7 +90,7 @@ document.addEventListener('click',e=>{
  if(a=='more')go('find')
  if(a=='end')go('end')
  if(a=='reset')pop('להתחיל מחדש?','<p>כרטיסי התגלית של המסלול הנוכחי יימחקו מהמכשיר.</p>'+btn('כן, מסע חדש','confirmed','wide')+btn('ביטול','close','text wide'))
- if(a=='confirmed'){route=(route+Math.floor(Math.random()*(W.length-1)))%W.length+1;storage.set('tn-self-route',route);try{history.replaceState(null,'','?start=1')}catch{}state=fresh();go('find')}
+ if(a=='confirmed'){route=(route+Math.floor(Math.random()*(W.length-1)))%W.length+1;storage.set('tn-self-route',route);try{history.replaceState(null,'','?start=1')}catch{}state=fresh();storage.set(key(),JSON.stringify(state));render('home')}
 })
 function stars(){let c=$('#sky'),x=c.getContext('2d'),r=Math.random;c.width=innerWidth*1.5;c.height=innerHeight*1.5;c.style.width='100%';c.style.height='100%';for(let i=0;i<c.width*c.height/2050;i++){let a=r()*c.width,b=r()*c.height,s=r()**6*1.9+.38;x.fillStyle='rgba(207,229,255,'+(.13+r()*.72)+')';x.beginPath();x.arc(a,b,s,0,Math.PI*2);x.fill();if(s>2.16){x.fillRect(a-5,b-.35,10,.7);x.fillRect(a-.35,b-5,.7,10)}}}
-stars();addEventListener('resize',stars);render(entry?state.page:'home')
+stars();addEventListener('resize',stars);render(entry&&state.started?state.page:'home')
